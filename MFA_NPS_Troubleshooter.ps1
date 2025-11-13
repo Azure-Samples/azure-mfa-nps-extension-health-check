@@ -98,6 +98,39 @@ function Write-Message {
     Write-Host @params
 }
 
+function Connect-MgGraphEndpoint {
+
+    # Parameter help description
+    param(
+        [string]$CloudEnvironment
+    )
+    
+    # Validate libraries for ms graph
+    Manage_Script_Libraries
+    
+    # Select cloud environment where GA admin account will sign-in
+    Write-Message "Start Entra connection to be established with Global Admin role ..."  -Type Success
+        
+    if ($CloudEnvironment -eq 'C') { 
+        
+        Connect-MgGraph -Scopes Domain.Read.All, Application.Read.All -NoWelcome -Environment Global
+
+    }
+
+    if ($CloudEnvironment -eq 'G') { 
+
+        Connect-MgGraph -Scopes Domain.Read.All, Application.Read.All -NoWelcome -Environment USGov
+
+    }
+
+    if ($CloudEnvironment -eq 'V') { 
+
+        Connect-MgGraph -Scopes Domain.Read.All, Application.Read.All -NoWelcome -Environment China
+
+    }
+
+    
+}
 
 
 ################################################################################################
@@ -145,6 +178,12 @@ If ( $Choice_Number.Trim() -in @('2', '3')) {
     else {
         #Check Required script modules libraries and connect
         Connect-MgGraphEndpoint -CloudEnvironment $Cloud_Choice_Number
+        $Global:verifyConnection = Get-MgDomain -ErrorAction SilentlyContinue # This will check if the connection succeeded or not
+        if (!$Global:verifyConnection ) {
+            Write-Message "Entra connection could not be established. Please verify the connectivity and try again." -Type Error
+            Break
+        }
+
     }
 
 }
@@ -1144,12 +1183,13 @@ Function User_Test_Module {
 
         #Check if the user exists in AD, if not the test will be terminated
 
+        $TestResultObjects = @()
+
         Write-Message "start Running the tests..." -Type Default
 
         Write-Message "Checking if $Global:UPN  EXISTS in Entra ID ... " -Type Info
 
         if ($Global:Result -eq $Global:UPN) {
-
             Write-Message " User $Global:UPN  EXISTS in Entra ID... TEST PASSED" -Type Success
         }
         else {
@@ -1222,8 +1262,8 @@ Function User_Test_Module {
 
         if ($Global:HasMfaMethod -eq $false) {
 
-            Write-Message " User $Global:UPN did NOT Complete the MFA Proofup at all or Admin require the user to provide MFA method again ... Test FAILED" -Type Error
-            Write-Message " Please refer to https://learn.microsoft.com/en-us/entra/identity/authentication/howto-mfa-getstarted#plan-user-registration for more info ... Test will continue to detect additional issue(s), Please make sure that the user has completed MFA Proofup in Entra ID" -Type Error -BackgroundColor White
+            Write-Message " User $Global:UPN did NOT Complete the MFA Proofup at all or Admin require the user to provide MFA method again ... Test FAILED" -BackgroundColor Yellow
+            Write-Message " Please refer to https://learn.microsoft.com/en-us/entra/identity/authentication/howto-mfa-getstarted#plan-user-registration for more info ... Test will continue to detect additional issue(s), Please make sure that the user has completed MFA Proofup in Entra ID" -BackgroundColor Yellow
 
         }
         else {
@@ -1312,16 +1352,6 @@ Function Collect_logs {
 
     #start collecting logs
 
-    # check if MFA NPS Extension is installed on this server
-    $IsMFAInstalled = Test-Path "Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\AzureMfa"
-
-    if (-not $IsMFAInstalled) {
-
-        Write-Message  "MFA NPS Extension is not installed on this server, this test cannot be performed. " -Type Error 
-        Break
-
-    }
-
     Set-Itemproperty -path 'HKLM:\SOFTWARE\Microsoft\AzureMfa' -Name 'VERBOSE_LOG' -value 'True'
 
     # Check if output directory C:\NPS is created. If not, create a new C:\NPS folder
@@ -1356,11 +1386,11 @@ Function Collect_logs {
 
     Write-Message "If you see 'Error: Data Collector Set was not found.' after this, that is " -Type info  -NoNewline
     Write-Message  "GOOD," -Type Success -NoNewline 
-    Write-Message " if not then it means the files already existed in C:\NPS." -Type  -NoNewLine
+    Write-Message " if not then it means the files already existed in C:\NPS."  -NoNewLine
 
     cmd /c $logmancmdupdate
 
-    Write-Message -Type info "Please Reproduce the issue quickly, once you finish please Press the Enter key to finish and gather logs."
+    Write-Message "Please Reproduce the issue quickly, once you finish please Press the Enter key to finish and gather logs." -BackgroundColor Red -Type Progress
     Read-Host
 
     # Stop and Collect the logs
@@ -1397,16 +1427,6 @@ Function MFAorNPS {
 
     $AuthorizationDLLs_Backup = ''
     $ExtensionDLLs_Backup = ''
-
-    # Check if MFA NPS Extension is installed on this server
-    $IsMFAInstalled = Test-Path "Registry::HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\AuthSrv\Parameters"
-
-    if (-not $IsMFAInstalled) {
-
-        Write-Message  "MFA NPS Extension is not installed on this server, this test cannot be performed. " -Type Error
-        Break
-
-    }
 
     $AuthorizationDLLs_Backup = (Get-ItemProperty -Path Registry::HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\AuthSrv\Parameters -Name AuthorizationDLLs).AuthorizationDLLs
     $ExtensionDLLs_Backup = (Get-ItemProperty -Path Registry::HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\AuthSrv\Parameters -Name ExtensionDLLs).ExtensionDLLs
