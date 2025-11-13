@@ -1,83 +1,17 @@
 Clear-Host
 
 
-function Write-Message {
-    <#
-    .DESCRIPTION
-    Unified output function for consistent and color-coded console messages.
-
-    .PARAMETER Message
-    The text to display.
-
-    .PARAMETER Type
-    Defines the message type (Info, Success, Progress, Error, Title, Section, Input, Default)
-    and automatically sets the color.
-
-    .PARAMETER BackgroundColor
-    Optional background color override.
-
-    .PARAMETER NoNewLine
-    Prevents a leading newline and prints message inline (no trailing newline).
-    #>
-
-    param(
-        [Parameter(Mandatory = $true, Position = 0)]
-        [string]$Message,
-
-        [ValidateSet('Info', 'Success', 'Progress', 'Error', 'Title', 'Section', 'Input', 'Default')]
-        [string]$Type = 'Default',
-
-        [string]$BackgroundColor,
-
-        [switch]$NoNewLine
-    )
-
-    # Define foreground color based on message type
-    switch ($Type.ToLower()) {
-        'info'     { $fg = 'Cyan' }
-        'success'  { $fg = 'Green' }
-        'progress' { $fg = 'Yellow' }
-        'error'    { $fg = 'Red' }
-        'title'    { $fg = 'White' }
-        'section'  { $fg = 'Magenta' }
-        'input'    { $fg = 'DarkMagenta' }
-        default    { $fg = 'Gray' }
-    }
-
-    # Determine if newline should be added before message
-    $leading = if (-not $NoNewLine.IsPresent) { "`n" } else { "" }
-    $noTrailing = $NoNewLine.IsPresent
-
-    # Output message with proper formatting
-    if (-not [string]::IsNullOrEmpty($BackgroundColor)) {
-        if ($noTrailing) {
-            Write-Host "$leading$Message" -ForegroundColor $fg -BackgroundColor $BackgroundColor -NoNewline
-        }
-        else {
-            Write-Host "$leading$Message" -ForegroundColor $fg -BackgroundColor $BackgroundColor
-        }
-    }
-    else {
-        if ($noTrailing) {
-            Write-Host "$leading$Message" -ForegroundColor $fg -NoNewline
-        }
-        else {
-            Write-Host "$leading$Message" -ForegroundColor $fg
-        }
-    }
-}
-
-
-
 $title = @"
-        **** Welcome to MFA NPS Extension Troubleshooter Tool ****
 
-**** This Tool will help you to troubleshoot MFA NPS Extension Knows issues ****
-**** Tool Version is 3.5, Make Sure to Visit MS site to get the latest version ****
-**** Thank you for Using MS Products, Microsoft @2025 ****
+****            Welcome to MFA NPS Extension Troubleshooter Tool                ****
+
+**** This Tool will help you to troubleshoot MFA NPS Extension Knows issues     ****
+**** Tool Version is 3.5, Make Sure to Visit MS site to get the latest version  ****
+**** Thank you for Using MS Products, Microsoft @2025                           ****
 "@
 
 $Choice_Options = @"
+
     (1) Isolate the Cause of the issue: if it's NPS or MFA issue (Export MFA RegKeys, Restart NPS, Test, Import Regkeys, Restart NPS)... 
 
     (2) All users not able to use MFA NPS Extension (Testing Access to Azure/Create HTML Report) ... 
@@ -91,17 +25,6 @@ $Choice_Options = @"
 "@
 
 
-# $Cloud_Choice = @"
-#     (1) Azure Commercial 
-
-#     (2) Azure Government 
-
-#     (3) Microsoft Azure operated by 21Vianet 
-
-#     (E) EXIT SCRIPT 
-# "@
-
-
 $Cloud_Choice = @"
     (C) Azure Commercial 
 
@@ -113,43 +36,116 @@ $Cloud_Choice = @"
 
 "@
 
+function Write-Message {
+    <#
+    .DESCRIPTION
+    Displays messages with consistent styling and optional inline output.
+
+    .PARAMETER Message
+    The text to display.
+
+    .PARAMETER Type
+    Defines the message style: Info, Success, Progress, Error, Menu, Section, or Default.
+
+    .PARAMETER BackgroundColor
+    Optional background color override.
+
+    .PARAMETER NoNewLine
+    Prints message inline without adding a trailing newline.
+    #>
+
+    param(
+        [Parameter(Mandatory)]
+        [string]$Message,
+
+        [ValidateSet('Info','Success','Progress','Error','Menu','Default')]
+        [string]$Type = 'Default',
+
+        [string]$BackgroundColor,
+
+        [switch]$NoNewLine
+    )
+
+    # Define color based on message type
+    $fg = switch ($Type.ToLower()) {
+        'info'     { 'Yellow' }
+        'success'  { 'Green' }
+        'progress' { 'Cyan' }
+        'error'    { 'Red' }
+        'Menu'     { 'Green' }
+        default    { 'White' }
+    }
+
+    # Add optional prefix based on type
+    switch ($Type.ToLower()) {
+        'info'     { $Message = "[INFO] $Message" }
+        'success'  { $Message = "[OK] $Message" }
+        'error'    { $Message = "[ERROR] $Message" }
+        'progress' { $Message = "`n[*] $Message" }
+    }
+
+    # Add leading newline only if not inline
+    $prefix = if (-not $NoNewLine) { "`n" } else { "" }
+
+    # Prepare parameters
+    $params = @{
+        Object           = "$prefix$Message"
+        ForegroundColor  = $fg
+    }
+    if ($BackgroundColor) { $params.BackgroundColor = $BackgroundColor }
+    if ($NoNewLine) { $params.NoNewline = $true }
+
+    Write-Host @params
+}
+
+
+
 ################################################################################################
 
 
-Write-Message "*********************************************************************************"
-Write-Message $title -Type Title
-Write-Message "*******************************************************************************"
+Write-Message "*******************************************************************************************"
+Write-Message $title 
+Write-Message "*******************************************************************************************"
 
 # Activity or test option
-Write-Message " Please Choose one of the tests below: " 
-Write-Message $Choice_Options -Type Success
+Write-Message "Please Choose one of the tests below: " 
+Write-Message $Choice_Options -Type Menu
 
 $Timestamp = "$((Get-Date).ToString("yyyyMMdd_HHmmss"))"
 $Choice_Number = ''
-$Choice_Number = Read-Host -Prompt "Based on which test you need to run, please type 1, 2, 3, 4 or E to exit the test. Then press Enter " 
+$Choice_Number = Read-Host -Prompt "`nBased on which test you need to run, please type 1, 2, 3, 4 or E to exit the test. Then press Enter " 
 
 while ( !($Choice_Number -in @('1', '2', '3', '4', 'E'))) {
 
-    $Choice_Number = Read-Host -Prompt "Invalid Option, Based on which test you need to run, please type 1, 2, 3, 4 or E to exit the test. Then press Enter " 
+    $Choice_Number = Read-Host -Prompt "`nInvalid Option, Based on which test you need to run, please type 1, 2, 3, 4 or E to exit the test. Then press Enter " 
 
 }
 
 # Cloud selection based on the test choice
-If ( $Choice_Number -in @('2', '3')) { 
+If ( $Choice_Number.Trim() -in @('2', '3')) { 
     # Decide which cloud environment to be checked
-    Write-Message " Please choose one of the cloud environments (Azure Commercial / Azure Government / Microsoft Azure operated by 21Vianet) to evaluate endpoint connectivity and sign-in as GA: " 
-    Write-Message $Cloud_Choice -Type Success
+    Write-Message "Please choose one of the cloud environments (Azure Commercial / Azure Government / Microsoft Azure operated by 21Vianet) to evaluate endpoint connectivity and sign-in as GA: " 
+    Write-Message $Cloud_Choice -Type Menu
 
     $Cloud_Choice_Number = ''
-    $Cloud_Choice_Number = Read-Host -Prompt "Based on which cloud environment you need to evaluate, please type 1, 2, 3 or E to exit the test. Then press Enter " 
+    $Cloud_Choice_Number = Read-Host -Prompt "`nBased on which cloud environment you need to evaluate, please type C, G, V or E to exit the test. Then press Enter "
 
-    while ( !($Cloud_Choice_Number -in @('C', 'G', 'V', 'E'))) {
+    while ( !($Cloud_Choice_Number.Trim() -in @('C', 'G', 'V', 'E'))) {
 
-        $Cloud_Choice_Number = Read-Host -Prompt "Invalid Option, Based on which cloud environment you need to evaluate endpoint connectivity and sign-in as GA, please type 1, 2, 3 or E to exit the test. Then press Enter " 
+        $Cloud_Choice_Number = Read-Host -Prompt "`nInvalid Option, Based on which cloud environment you need to evaluate endpoint connectivity and sign-in as GA,  please type C, G, V or E to exit the test. Then press Enter " 
 
     }
 
-    if ($Cloud_Choice_Number -eq 'E') { Break }
+
+    # Exit of the cloup Environment is E Eld proceed to check Mg libraries and connect
+    if ($Cloud_Choice_Number -eq 'E') 
+    {
+        Break
+    }
+    else {
+        #Check Required script modules libraries and connect
+        Connect-MgGraphEndpoint -CloudEnvironment $Cloud_Choice_Number
+    }
 
 }
 
@@ -163,23 +159,23 @@ Function Check_Nps_Server_Module {
     )
 
     # Select cloud environment where GA admin account will sign-in
-    if ($Cloud_Choice_Number -eq 'C') { 
+    # if ($Cloud_Choice_Number -eq 'C') { 
         
-        Connect-MgGraph -Scopes Domain.Read.All, Application.Read.All -NoWelcome -Environment Global
+    #     Connect-MgGraph -Scopes Domain.Read.All, Application.Read.All -NoWelcome -Environment Global
 
-    }
+    # }
 
-    if ($Cloud_Choice_Number -eq 'G') { 
+    # if ($Cloud_Choice_Number -eq 'G') { 
 
-        Connect-MgGraph -Scopes Domain.Read.All, Application.Read.All -NoWelcome -Environment USGov
+    #     Connect-MgGraph -Scopes Domain.Read.All, Application.Read.All -NoWelcome -Environment USGov
 
-    }
+    # }
 
-    if ($Cloud_Choice_Number -eq 'V') { 
+    # if ($Cloud_Choice_Number -eq 'V') { 
 
-        Connect-MgGraph -Scopes Domain.Read.All, Application.Read.All -NoWelcome -Environment China
+    #     Connect-MgGraph -Scopes Domain.Read.All, Application.Read.All -NoWelcome -Environment China
 
-    }
+    # }
 
     # Variables 
     $TestStepNumber = 0
@@ -217,12 +213,8 @@ Function Check_Nps_Server_Module {
     $IWRStrongAuthService = ""
     $IWRCredentials = ""
 
-
-    # Required script modules
-    Manage_Script_Libraries
-
-    # Connect with Entra ID using GA user account
-    Write-Message "Start Entra connection to be established with Global Admin role ..." -Type Info
+    
+    Write-Message "Validation Entra connection  ..." -Type Info
     $verifyConnection = Get-MgDomain -ErrorAction SilentlyContinue
 
     if ($null -ne $verifyConnection) {
@@ -299,6 +291,8 @@ Function Check_Nps_Server_Module {
 
         
         ###### Alternative CONNECTIVITY TEST FUNCTIONS for environments where ICMP is blocked and if Register-ScheduledTask task fails  ######
+
+        #TCP connection based on System.Net library
         function Test-TcpConnection {
             param(
                 [parameter(Mandatory = $true)]
@@ -306,7 +300,7 @@ Function Check_Nps_Server_Module {
                 [int]$Port = 443,
                 [int]$TimeoutMs = 5000
             )
-    
+
             try {
                 $tcpClient = New-Object System.Net.Sockets.TcpClient
                 $connect = $tcpClient.BeginConnect($ComputerName, $Port, $null, $null)
@@ -333,6 +327,7 @@ Function Check_Nps_Server_Module {
             }
         }
 
+        #DNS resolution based on using Resolve-DNSName command
         function Test-DnsResolution {
             param(
                 [parameter(Mandatory = $true)]
@@ -354,7 +349,7 @@ Function Check_Nps_Server_Module {
         ####
 
         $TestStepNumber = $TestStepNumber + 1
-        Write-Message $TestStepNumber "- Checking Accessibility to" $AzureEndpointLoginURI " ..." -Type info
+        Write-Message "$TestStepNumber - Checking Accessibility to $AzureEndpointLoginURI ..." -Type info
 
         ########################################################################
         # TCP Test
@@ -410,7 +405,7 @@ Function Check_Nps_Server_Module {
         }
 
         $TestStepNumber = $TestStepNumber + 1
-        Write-Message $TestStepNumber "- Checking Accessibility to" $AzureEndpointADNotificationURI " ..." -Type info
+        Write-Message "$TestStepNumber - Checking Accessibility to $AzureEndpointADNotificationURI  ..." -Type info
         
 
         ########################################################################
@@ -474,7 +469,7 @@ Function Check_Nps_Server_Module {
         }
 
         $TestStepNumber = $TestStepNumber + 1
-        Write-Message $TestStepNumber "- Checking Accessibility to" $AzureEndpointStrongAuthServiceURI " ..." -Type info
+        Write-Message "$TestStepNumber - Checking Accessibility to $AzureEndpointStrongAuthServiceURI  ..." -Type info
 
 
         ########################################################################
@@ -539,7 +534,7 @@ Function Check_Nps_Server_Module {
         }
 
         $TestStepNumber = $TestStepNumber + 1
-        Write-Host  $TestStepNumber "- Checking Accessibility to" $AzureEndpointCredentialsURI " ..." -Type info
+        Write-Message  "$TestStepNumber - Checking Accessibility to $AzureEndpointCredentialsURI  ..." -Type info
     
 
         ########################################################################
@@ -772,7 +767,6 @@ Function Check_Nps_Server_Module {
 
             $SecondSetofReg = "False"
 
-
             $objects += New-Object -Type PSObject -Prop @{'Test Name' = 'Checking Other MFA Registry keys status'; 'Result' = 'Test Failed'; 'Recommendations' = "Re-register the MFA NPS extension or follow MS documentation"; 'Notes' = "If using Azure Government or Azure operated by 21Vianet clouds, follow MS article: https://learn.microsoft.com/en-us/azure/active-directory/authentication/howto-mfa-nps-extension#microsoft-azure-government-or-microsoft-azure-operated-by-21vianet-additional-steps" }
 
 
@@ -960,7 +954,7 @@ tr:nth-child(even) {
 
         }
         else {
-            "Directory '$DirectoryToCreate' already existed"
+            Write-Message "Directory '$DirectoryToCreate' already existed" -Type Success
         }
         Remove-Item "c:\AzureReport\*.html"
 
@@ -980,6 +974,10 @@ tr:nth-child(even) {
 
 Function User_Test_Module {
 
+    param(
+        [string]$Cloud_Choice_Number
+    )
+
     $Global:DialInStatus = 'N/A' # Define a non Null value to avoid conflict with the value restured from local AD when the user has no assigned policy under Dial-in tab in local AD
 
     $ErrorActionPreference = 'silentlycontinue'
@@ -988,12 +986,11 @@ Function User_Test_Module {
 
     while ( $Global:UPN -eq '') {
 
-        $Global:UPN = Read-Host -Prompt "Enter the UPN for the affected user in the format of User@MyDomain.com " 
+        $Global:UPN = Read-Host -Prompt "`nEnter the UPN for the affected user in the format of User@MyDomain.com " 
 
     }
 
     $Global:UPN = $Global:UPN.Trim()
-
 
     Function Install_AD_Module {
 
@@ -1017,59 +1014,72 @@ Function User_Test_Module {
             Write-Message "Active Directory Module has imported." -Type info -BackgroundColor Black
         }
 
-
     }
 
 
     Function Check_User {
 
-        param (
-            [String] $Global:UPN,
-
-            [string]$Cloud_Choice_Number
-        )
+        [String] $Global:UPN
 
 
-        if ($Cloud_Choice_Number -eq 'C') { 
-    
-            Connect-MgGraph -Scopes Domain.Read.All, User.Read.All, UserAuthenticationMethod.Read.All -NoWelcome -Environment Global
-
-        }
-
-        if ($Cloud_Choice_Number -eq 'G') { 
-
-            Connect-MgGraph -Scopes Domain.Read.All, User.Read.All, UserAuthenticationMethod.Read.All -NoWelcome -Environment USGov
-
-        }
-
-        if ($Cloud_Choice_Number -eq 'V') { 
-
-            Connect-MgGraph -Scopes Domain.Read.All, User.Read.All, UserAuthenticationMethod.Read.All -NoWelcome -Environment China
-
-        }
-
+        # This is replaced with 
         # Required script modules
-        Manage_Script_Libraries
+        # Manage_Script_Libraries
 
 
-        # Connect with Entra ID using GA user account
+        # if ($Cloud_Choice_Number -eq 'C') { 
+    
+        #     Connect-MgGraph -Scopes Domain.Read.All, User.Read.All, UserAuthenticationMethod.Read.All -NoWelcome -Environment Global
 
-        Write-Message "Start Entra connection to be established with Global Admin role ..."  -Type Success
+        # }
+
+        # if ($Cloud_Choice_Number -eq 'G') { 
+
+        #     Connect-MgGraph -Scopes Domain.Read.All, User.Read.All, UserAuthenticationMethod.Read.All -NoWelcome -Environment USGov
+
+        # }
+
+        # if ($Cloud_Choice_Number -eq 'V') { 
+
+        #     Connect-MgGraph -Scopes Domain.Read.All, User.Read.All, UserAuthenticationMethod.Read.All -NoWelcome -Environment China
+
+        # }
+
         
         $Global:verifyConnection = Get-MgDomain -ErrorAction SilentlyContinue # This will check if the connection succeeded or not
 
         $Global:DialInStatus = "N/A" # Initial value not null as option 3 in AD will be null value, to avoid conflict
 
         if ($null -ne $Global:verifyConnection) {
+            Write-Message "Connection established Successfully - Starting the User Health Check Process ..." -Type Success
             Install_AD_Module
 
-            $Global:Result = (Get-MgUser -Filter "UserPrincipalName eq '$Global:upn'").UserPrincipalName  # Will check if the user exists in Entra ID based on the Provided UPN
-            $Global:IsSynced = (Get-MgUser -Filter "UserPrincipalName eq '$Global:upn'" -Property "OnPremisesImmutableId").OnPremisesImmutableId 
-            $Global:UserSignInStatus = (Get-MgUser -Filter "UserPrincipalName eq '$Global:upn'" -Property "AccountEnabled").AccountEnabled  # Check if the user is blocked to sign-in in Entra ID
-            $Global:SAMAccountName = (Get-ADUser -Filter "UserPrincipalName -eq '$Global:UPN'").SamAccountName 
-            $Global:DialInStatus = Get-ADUser $Global:SAMAccountName -Properties * | select -ExpandProperty msNPAllowDialin 
-            $Global:UserSyncErrorCount = (Get-MgUser -Filter "UserPrincipalName eq '$Global:upn'" -Property "OnPremisesProvisioningErrors").OnPremisesProvisioningErrors.Count  # Check if the user is healthy in Entra ID
-            $Global:UserLastSync = (Get-MgUser -Filter "UserPrincipalName eq '$Global:upn'" -Property "OnPremisesLastSyncDateTime").OnPremisesLastSyncDateTime # Check the last sync time for the user in Entra ID
+            
+            # $Global:Result = (Get-MgUser -Filter "UserPrincipalName eq '$Global:upn'").UserPrincipalName  # Will check if the user exists in Entra ID based on the Provided UPN
+            # $Global:IsSynced = (Get-MgUser -Filter "UserPrincipalName eq '$Global:upn'" -Property "OnPremisesImmutableId").OnPremisesImmutableId 
+            # $Global:UserSignInStatus = (Get-MgUser -Filter "UserPrincipalName eq '$Global:upn'" -Property "AccountEnabled").AccountEnabled  # Check if the user is blocked to sign-in in Entra ID
+            # $Global:SAMAccountName = (Get-ADUser -Filter "UserPrincipalName -eq '$Global:UPN'").SamAccountName 
+            # $Global:DialInStatus = Get-ADUser $Global:SAMAccountName -Properties * | select -ExpandProperty msNPAllowDialin 
+            # $Global:UserSyncErrorCount = (Get-MgUser -Filter "UserPrincipalName eq '$Global:upn'" -Property "OnPremisesProvisioningErrors").OnPremisesProvisioningErrors.Count  # Check if the user is healthy in Entra ID
+            # $Global:UserLastSync = (Get-MgUser -Filter "UserPrincipalName eq '$Global:upn'" -Property "OnPremisesLastSyncDateTime").OnPremisesLastSyncDateTime # Check the last sync time for the user in Entra ID
+
+
+
+            # Fetch user details from Entra ID (Microsoft Graph) and AD (Active Directory) in one call
+            $Global:EntraUserInfo = Get-MgUser -Filter "UserPrincipalName eq '$($Global:UPN)'" -Property UserPrincipalName, OnPremisesImmutableId, AccountEnabled, OnPremisesProvisioningErrors, OnPremisesLastSyncDateTime
+
+            # Assign key attributes from Entra ID object
+            $Global:Result              = $Global:EntraUserInfo.UserPrincipalName                   # Will check if the user exists in Entra ID based on the Provided UPN
+            $Global:IsSynced            = $Global:EntraUserInfo.OnPremisesImmutableId               # WIll check if the user is synced to Entra ID
+            $Global:UserSignInStatus    = $Global:EntraUserInfo.AccountEnabled                      # Check if the user is blocked to sign-in in Entra ID
+            $Global:UserSyncErrorCount  = $Global:EntraUserInfo.OnPremisesProvisioningErrors.Count  # Check if the user has any sync errors in Entra ID  
+            $Global:UserLastSync        = $Global:EntraUserInfo.OnPremisesLastSyncDateTime          # Check the last sync time for the user in Entra ID
+
+            # Fetch on-prem AD attributes
+            $Global:ADUserInfo   = Get-ADUser -Filter "UserPrincipalName -eq '$($Global:UPN)'" -Properties SamAccountName, msNPAllowDialin
+            $Global:SAMAccountName = $Global:ADUserInfo.SamAccountName      # Check user logon name
+            $Global:DialInStatus   = $Global:ADUserInfo.msNPAllowDialin     # check user NPS configuration 
+
 
             # If user doesn't exist on Entra ID, it's not able to get its MFA methods neither its license, returning error. If it does, let's return its MFA and licenses assigned
             if ($Global:Result -eq $Global:UPN) {
@@ -1096,12 +1106,14 @@ Function User_Test_Module {
             # Write-Host "License SKU: " $Global:UserAssignedLicense
             # Write-Host "Plans: " $Global:UserPlans
 
-            #$Global:Finishing_Test = Read-Host -Prompt "If no additional tests needed, Type Y and press Enter, This is will remove the AD module which installed at the begening of this test, removing the module require machine restart, if you don't want to remove it OR you need to perform the test again press enter directly "
+            # Write-Message "If no additional tests needed, Type Y and press Enter, This will remove the AD module which was installed at the beginning of this test. Removing the module requires a machine restart.`
+            # If you don't want to remove it OR you need to perform the test again, press Enter directly." -BackgroundColor Red
+            # $Global:Finishing_Test = Read-Host -Prompt 
 
-            if ($Global:Finishing_Test -eq "Y") {
-                Write-Message "Thanks for Using MS Products, Removing AD module now ..." -Type Success
-                Remove_AD_Module
-            }
+            # if ($Global:Finishing_Test -eq "Y") {
+            #     Write-Message "Thanks for Using MS Products, Removing AD module now ..." -Type Success
+            #     Remove_AD_Module
+            # }
 
         }
 
@@ -1132,18 +1144,18 @@ Function User_Test_Module {
 
         #Check if the user exists in AD, if not the test will be terminated
 
-        Write-Message "start Running the tests..."
-        Write-Message "Checking if" $Global:UPN "EXISTS in Entra ID ... " -Type Info
+        Write-Message "start Running the tests..." -Type Default
+
+        Write-Message "Checking if $Global:UPN  EXISTS in Entra ID ... " -Type Info
 
         if ($Global:Result -eq $Global:UPN) {
 
-            Write-Message "User" $Global:UPN "EXISTS in Entra ID... TEST PASSED" -Type Success
+            Write-Message " User $Global:UPN  EXISTS in Entra ID... TEST PASSED" -Type Success
         }
         else {
 
-            
-            Write-Message "User" $Global:UPN "NOT EXISTS in Entra ID... TEST FAILED" -Type Error
-            Write-Message "Test was terminated, Please make sure that the user EXISTS on Entra ID" -Type Error -BackgroundColor White
+            Write-Message " User $Global:UPN  NOT EXISTS in Entra ID... TEST FAILED" -Type Error
+            Write-Message " Test was terminated, Please make sure that the user EXISTS on Entra ID" -Type Error -BackgroundColor White
             
             Break
         }
@@ -1151,58 +1163,54 @@ Function User_Test_Module {
 
         #Check if the user Synced to Entra ID, if Not the test will be terminated
 
-        Write-Message "Checking if" $Global:UPN "is SYNCHED to Entra ID from On-premises AD ... " -Type info
+        Write-Message "Checking if $Global:UPN  is SYNCHED to Entra ID from On-premises AD ... " -Type info
 
         if ($null -ne $Global:IsSynced -and $null -ne $Global:UserLastSync) {
-            Write-Message "User" $Global:UPN " is SYNCHED to Entra ID ... Test PASSED" -Type Success
+            Write-Message " User $Global:UPN   is SYNCHED to Entra ID ... Test PASSED" -Type Success
         }
         else {
     
-            Write-Message "User" $Global:UPN "is NOT SYNCHED to Entra ID ... Test FAILED" -Type Error
+            Write-Message " User $Global:UPN  is NOT SYNCHED to Entra ID ... Test FAILED" -Type Error
             
-            Write-Message "Test was terminated, Please make sure that the user is SYNCHED to Entra ID" -Type Error -BackgroundColor White
+            Write-Message " Test was terminated, Please make sure that the user is SYNCHED to Entra ID" -Type Error -BackgroundColor White
 
             Break
         }
 
-
         #Check if the user not blocked from Azure portal to sign in, even the test failed other tests will be performed
-
-        Write-Message "Checking if" $Global:UPN "is BLOCKED to sign in to Entra ID or Not ... " -Type info
+        Write-Message "Checking if $Global:UPN  is BLOCKED to sign in to Entra ID or Not ... " -Type info
 
         if ($Global:UserSignInStatus -eq $true) {
 
-            Write-Message "User" $Global:UPN "is NOT BLOCKED to sign in to Entra ID ... Test PASSED" -Type Success
+            Write-Message " User $Global:UPN  is NOT BLOCKED to sign in to Entra ID ... Test PASSED" -Type Success
     
         }
         else {
 
-            Write-Message "User" $Global:UPN "is BLOCKED to sign in to Entra ID ... Test FAILED" -Type Error
-            Write-Message "Refer to: https://learn.microsoft.com/en-us/entra/fundamentals/how-to-manage-user-profile-info#add-or-change-profile-information for more info about this .... "  -Type Error -BackgroundColor White
-            Write-Message "Test will continue to detect additional issue(s), Please make sure that the user is allowed to sign in to Entra ID" -Type Error -BackgroundColor White
+            Write-Message " User $Global:UPN  is BLOCKED to sign in to Entra ID ... Test FAILED" -Type Error
+            Write-Message " Refer to: https://learn.microsoft.com/en-us/entra/fundamentals/how-to-manage-user-profile-info#add-or-change-profile-information for more info about this .... "  -Type Error -BackgroundColor White
+            Write-Message " Test will continue to detect additional issue(s), Please make sure that the user is allowed to sign in to Entra ID" -Type Error -BackgroundColor White
         
         }
 
 
         #Check if the user is in healthy status in Entra ID, even the test failed other tests will be performed.
-
-        Write-Message  "Checking if" $Global:UPN "is HEALTHY in Entra ID or Not ..." -Type info
+        Write-Message  "Checking if $Global:UPN  is HEALTHY in Entra ID or Not ..." -Type info
 
         if ($Global:UserSyncErrorCount -eq 0) {
 
-            Write-Message "User" $Global:UPN "status is HEALTHY in Entra ID ... Test PASSED" -Type Success
+            Write-Message " User $Global:UPN  status is HEALTHY in Entra ID ... Test PASSED" -Type Success
         }
         else {
 
-            Write-Message  "User" $Global:UPN "is NOT HEALTHY in Entra ID ... Test FAILED" -Type Error
-            Write-Message "Test will continue to detect additional issue(s), Please make sure that the user status is HEALTHY in Entra ID" -Type Error -BackgroundColor White
+            Write-Message " User $Global:UPN  is NOT HEALTHY in Entra ID ... Test FAILED" -Type Error
+            Write-Message " Test will continue to detect additional issue(s), Please make sure that the user status is HEALTHY in Entra ID" -Type Error -BackgroundColor White
             
         }
 
-
         #Check if the user have MFA method(s) and there is one default MFA method.
 
-        Write-Message "Checking if" $Global:UPN "already completed MFA Proofup in Entra ID or Not ... " -Type info
+        Write-Message "Checking if $Global:UPN already completed MFA Proofup in Entra ID or Not ... " -Type info
 
         $Global:HasMfaMethod = $false
 
@@ -1214,22 +1222,20 @@ Function User_Test_Module {
 
         if ($Global:HasMfaMethod -eq $false) {
 
-            WWrite-Message "User" $Global:UPN "did NOT Complete the MFA Proofup at all or Admin require the user to provide MFA method again ... Test FAILED" -Type Error
-            Write-Message  "Please refer to https://learn.microsoft.com/en-us/entra/identity/authentication/howto-mfa-getstarted#plan-user-registration for more info ... Test will continue to detect additional issue(s), Please make sure that the user has completed MFA Proofup in Entra ID" -Type Error -BackgroundColor White
+            Write-Message " User $Global:UPN did NOT Complete the MFA Proofup at all or Admin require the user to provide MFA method again ... Test FAILED" -Type Error
+            Write-Message " Please refer to https://learn.microsoft.com/en-us/entra/identity/authentication/howto-mfa-getstarted#plan-user-registration for more info ... Test will continue to detect additional issue(s), Please make sure that the user has completed MFA Proofup in Entra ID" -Type Error -BackgroundColor White
 
         }
         else {
 
-            Write-Message  "User" $Global:UPN "Completed MFA Proofup in Entra ID with" $Global:DefaultMFAMethod "as a Default MFA Method ... Test PASSED" -Type Success
+            Write-Message " User $Global:UPN  Completed MFA Proofup in Entra ID with $Global:DefaultMFAMethod as a Default MFA Method ... Test PASSED" -Type Success
             
         }
 
-            
         #Check the user assigned licenses, usually even the user don't have direct assigned license the MFA will not fail, so only Progress we will throw here if the user have no license assigned
         # refer to this for the plans: https://learn.microsoft.com/en-us/azure/active-directory/users-groups-roles/licensing-service-plan-reference
 
-
-        Write-Message  "Checking if" $Global:UPN "has a valid license for MFA ... " -Type info
+        Write-Message  "Checking if $Global:UPN  has a valid license for MFA ... " -Type info
 
         # Check assigned licenses on valid licensing plans
         $IsMFALicenseValid = $false
@@ -1253,13 +1259,13 @@ Function User_Test_Module {
 
         if ($IsMFALicenseValid) {
 
-            Write-Message "User" $Global:UPN "has a valid assigned license (" $MFALicense ") ... Test PASSED" -Type Success
+            Write-Message " User $Global:UPN  has a valid assigned license ( $MFALicense ) ... Test PASSED" -Type Success
         }
         else {
 
-            Write-Message  "User" $Global:UPN "has not a valid license for MFA (" $MFALicense "). It's a Progress message to be legal from licensing side... Test FAILED" -Type Error
-            Write-Message  "Please, refer to https://learn.microsoft.com/en-us/azure/active-directory/users-groups-roles/licensing-service-plan-reference for more info ... " -Type Error -BackgroundColor White
-            Write-Message  "Test will continue to detect additional issue(s), Please make sure to assign a valid MFA License for the user (AD Premium, EMS or MFA standalone license)" -Type Error -BackgroundColor White
+            Write-Message  " User $Global:UPN  has not a valid license for MFA ( $MFALicense ). It's a Progress message to be legal from licensing side... Test FAILED" -Type Error
+            Write-Message  " Please, refer to https://learn.microsoft.com/en-us/azure/active-directory/users-groups-roles/licensing-service-plan-reference for more info ... " -Type Error -BackgroundColor White
+            Write-Message  " Test will continue to detect additional issue(s), Please make sure to assign a valid MFA License for the user (AD Premium, EMS or MFA standalone license)" -Type Error -BackgroundColor White
         }
 
         #checking Network Access Permission under Dial-In Tab in AD, for more info refer to https://docs.microsoft.com/en-us/windows-server/networking/technologies/nps/nps-np-access
@@ -1270,31 +1276,29 @@ Function User_Test_Module {
 
             if ($Global:DialInStatus -eq $true) {
 
-                Write-Message  "User" $Global:UPN "allowed for Network Access Permission in local AD ... Test PASSED" -Type Success
+                Write-Message  " User $Global:UPN  allowed for Network Access Permission in local AD ... Test PASSED" -Type Success
                 
             }
             elseif ($Global:DialInStatus -eq $false) {
-                Write-Message "User $Global:UPN is Denied for Network Access Permission in local AD ... Test Failed" -Type Error
-                Write-Message "Refer to https://learn.microsoft.com/en-us/windows-server/networking/technologies/nps/nps-np-access for more infor about this option" -Type Error -BackgroundColor White
+                Write-Message " User $Global:UPN is Denied for Network Access Permission in local AD ... Test Failed" -Type Error
+                Write-Message " Refer to https://learn.microsoft.com/en-us/windows-server/networking/technologies/nps/nps-np-access for more infor about this option" -Type Error -BackgroundColor White
 
             }
             elseif ($null -eq $Global:DialInStatus) {
-                Write-Message "User $Global:UPN local AD Dial-In property is unchecked. This may result in denial, depending on the NPS policy. You need to check the NPS policy if the user is allowed or not." -Type Error
-                Write-Message  "Refer to https://learn.microsoft.com/en-us/windows-server/networking/technologies/nps/nps-np-access for more infor about this option " -Type Error -BackgroundColor White
+                Write-Message " User $Global:UPN local AD Dial-In property is unchecked. This may result in denial, depending on the NPS policy. You need to check the NPS policy if the user is allowed or not." -Type Error
+                Write-Message " Refer to https://learn.microsoft.com/en-us/windows-server/networking/technologies/nps/nps-np-access for more infor about this option " -Type Error -BackgroundColor White
             }
 
         }
         Else {
-
-            Write-Message "For some reason, we are not able to get the SAMACCOUNTNAME for $Global:UPN From Local AD ... Hence we consider test was failed ..." -Type Error
-
+            Write-Message " For some reason, we are not able to get the SAMACCOUNTNAME for $Global:UPN From Local AD ... Hence we consider test was failed ..." -Type Error
         }
 
         #All Tests finished
-        Write-Message "Check Completed. Please fix any issue identified and run the test again. If you required further troubleshooting, please contact MS support" -Type Success
+        Write-Message " Check Completed. Please fix any issue identified and run the test again. If you required further troubleshooting, please contact MS support" -Type Success
     }
 
-    Check_User -Cloud_Choice_Number $Cloud_Choice_Number -UPN $ ($Global:UPN)
+    Check_User
 
     Test_Results
 
@@ -1307,6 +1311,17 @@ Function Collect_logs {
     $ErrorActionPreference = 'silentlycontinue'
 
     #start collecting logs
+
+    # check if MFA NPS Extension is installed on this server
+    $IsMFAInstalled = Test-Path "Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\AzureMfa"
+
+    if (-not $IsMFAInstalled) {
+
+        Write-Message  "MFA NPS Extension is not installed on this server, this test cannot be performed. " -Type Error 
+        Break
+
+    }
+
     Set-Itemproperty -path 'HKLM:\SOFTWARE\Microsoft\AzureMfa' -Name 'VERBOSE_LOG' -value 'True'
 
     # Check if output directory C:\NPS is created. If not, create a new C:\NPS folder
@@ -1369,7 +1384,7 @@ Function Collect_logs {
     Write-Message  "Compressing log files." -Type info
     Compress-Archive @Compress
 
-    Write-Message  "Data collection has completed.  Please upload the most recent Zip file to MS support. " -Type info 
+    Write-Message  "Data collection has completed.  Please upload the most recent Zip file to MS support. " -Type Success
 
     Invoke-Item c:\nps
     Break
@@ -1383,11 +1398,21 @@ Function MFAorNPS {
     $AuthorizationDLLs_Backup = ''
     $ExtensionDLLs_Backup = ''
 
+    # Check if MFA NPS Extension is installed on this server
+    $IsMFAInstalled = Test-Path "Registry::HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\AuthSrv\Parameters"
+
+    if (-not $IsMFAInstalled) {
+
+        Write-Message  "MFA NPS Extension is not installed on this server, this test cannot be performed. " -Type Error
+        Break
+
+    }
+
     $AuthorizationDLLs_Backup = (Get-ItemProperty -Path Registry::HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\AuthSrv\Parameters -Name AuthorizationDLLs).AuthorizationDLLs
     $ExtensionDLLs_Backup = (Get-ItemProperty -Path Registry::HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\AuthSrv\Parameters -Name ExtensionDLLs).ExtensionDLLs
 
     Write-Message  "In this test we will remove some registry keys that will bypass the MFA module to determine if the issue is related to the MFA extension or the NPS role.  After the test finishes the regkeys will be restored." -Type info
-    Write-Message   "Press ENTER to continue, otherwise please close the PowerShell window or hit CTRL+C to exit script." -Type Error -BackgroundColor White
+    Write-Message   "Press ENTER to continue, otherwise please close the PowerShell window or hit CTRL+C to exit script." -BackgroundColor Red
     Read-Host
 
     # Check if output directory C:\NPS is created. If not, create a new C:\NPS folder
@@ -1421,7 +1446,7 @@ Function MFAorNPS {
     Start-Service -Name "IAS"
     Write-Message  "NPS has been restarted.  MFA is not being used at this time." -Type Success 
     
-    Write-Message  "Try to repro the issue now.  If the user is now able to connect successfully without MFA then the issue is related more to the MFA module.  After you finish this test press Enter to restore the MFA functionality." -Type info
+    Write-Message  "Try to repro the issue now.  If the user is now able to connect successfully without MFA then the issue is related more to the MFA module.  After you finish this test press Enter to restore the MFA functionality." -Type info -BackgroundColor Red
     Read-Host
 
     Set-ItemProperty -Path Registry::HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\AuthSrv\Parameters -Name AuthorizationDLLs -Value $AuthorizationDLLs_Backup
@@ -1432,7 +1457,7 @@ Function MFAorNPS {
 
     if ($null -ne $AuthorizationDLLs_Backup -and $null -ne $ExtensionDLLs_Backup) {
 
-        Write-Message   "Registry Keys were restored, restarting NPS." -Type Success
+        Write-Message   "Registry Keys were restored, restarting NPS." -Type  Progress
 
         Stop-Service -Name "IAS" -Force
         Start-Service -Name "IAS"
@@ -1441,7 +1466,7 @@ Function MFAorNPS {
     }
     Else {
 
-       Write-Message "Something went wrong while restoring the Registries, please import them manually from C:\NPS\AuthSrv.reg and restart the NPS Service. Hit Enter now to open Services and C:\NPS " -Type Error
+        Write-Message "Something went wrong while restoring the Registries, please import them manually from C:\NPS\AuthSrv.reg and restart the NPS Service. Hit Enter now to open Services and C:\NPS " -Type Error
         Read-Host
         services.msc
         Invoke-Item c:\nps
@@ -1545,6 +1570,45 @@ Function Manage_Script_Libraries {
             Write-Message "Failed to install or import $moduleName : $_" -Type Error
         }
     }
+}
+
+
+# Unfied logging and message functions
+
+
+# Unified connections fucntion
+function Connect-MgGraphEndpoint {
+
+    # Parameter help description
+    param(
+        [string]$CloudEnvironment
+    )
+    
+    # Validate libraries for ms graph
+    Manage_Script_Libraries
+    
+    # Select cloud environment where GA admin account will sign-in
+    Write-Message "Start Entra connection to be established with Global Admin role ..."  -Type Success
+        
+    if ($CloudEnvironment -eq 'C') { 
+        
+        Connect-MgGraph -Scopes Domain.Read.All, Application.Read.All -NoWelcome -Environment Global
+
+    }
+
+    if ($CloudEnvironment -eq 'G') { 
+
+        Connect-MgGraph -Scopes Domain.Read.All, Application.Read.All -NoWelcome -Environment USGov
+
+    }
+
+    if ($CloudEnvironment -eq 'V') { 
+
+        Connect-MgGraph -Scopes Domain.Read.All, Application.Read.All -NoWelcome -Environment China
+
+    }
+
+    
 }
 
 
