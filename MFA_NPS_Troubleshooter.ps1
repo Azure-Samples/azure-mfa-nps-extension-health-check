@@ -100,10 +100,15 @@ function Write-Message {
     Write-Host @params
 }
 
+<<<<<<< HEAD
 ##### This function evaluates the need to install MS Graph libraries #####
 ##### Microsoft 2024 @Miguel Ferreira #####
 
 ##### Optimize Library script and adding import to the else if installation successful
+=======
+
+# Optimize Library script and additing import to the else if installation successful
+>>>>>>> db712d0114a1fe7e41c26758c44471d2f637a2b2
 Function Manage_Script_Libraries {
 
     Write-Message "Ensuring required Microsoft Graph modules are installed..." -Type Progress
@@ -137,9 +142,12 @@ Function Manage_Script_Libraries {
     }
 }
 
+<<<<<<< HEAD
 
 # centralize all connections here
 
+=======
+>>>>>>> db712d0114a1fe7e41c26758c44471d2f637a2b2
 function Connect-MgGraphEndpoint {
 
     # Parameter help description
@@ -423,6 +431,7 @@ Function Check_Nps_Server_Module {
         }
 
 
+<<<<<<< HEAD
         # This function handles the connection invoke-request host names like https://adnotifications.windowsazure.com graciously
         function Get-WebRequestStatusCode {
             <#
@@ -448,10 +457,18 @@ Function Check_Nps_Server_Module {
 
             param (
                 [Parameter(Mandatory)]
+=======
+        # This function handles the connection invoke-request host names like https://adnotifications.windowsazure.com gives 403 error "You do not have permission to view this directory or page."
+        # but the statuscode does not report 403 but shows Forbidden. to avoide internal networkk forbidden message, we catch the Message instead.
+        # credentials.azure.com gives API Method Not Found. Statuscode NotFound which is expected
+        function Get-WebRequestStatusCode {
+            param (
+>>>>>>> db712d0114a1fe7e41c26758c44471d2f637a2b2
                 [string]$Url
             )
 
             try {
+<<<<<<< HEAD
                 # If the GET succeeds unexpectedly, treat as reachable
                 Invoke-WebRequest -Uri $Url -Method Get -UseBasicParsing -TimeoutSec 10 | Out-Null
                 return $true
@@ -472,6 +489,17 @@ Function Check_Nps_Server_Module {
                 }
 
                 # Any other error = unreachable or network path broken
+=======
+                # Send GET request
+                Invoke-WebRequest -Uri $Url -Method Get -UseBasicParsing
+                return $true
+            }
+            catch {
+                # Check for specific error message
+                if ($_.ErrorDetails.Message -in "You do not have permission to view this directory or page.", "API Method Not Found.") {
+                    return $true
+                }
+>>>>>>> db712d0114a1fe7e41c26758c44471d2f637a2b2
                 return $false
             }
         }
