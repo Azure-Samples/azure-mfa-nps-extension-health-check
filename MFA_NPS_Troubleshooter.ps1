@@ -98,6 +98,41 @@ function Write-Message {
     Write-Host @params
 }
 
+
+# Optimize Library script and additing import to the else if installation successful
+Function Manage_Script_Libraries {
+
+    Write-Message "Ensuring required Microsoft Graph modules are installed..." -Type Progress
+
+    # List of required Graph modules
+    $RequiredModules = @(
+        "Microsoft.Graph.Authentication",
+        "Microsoft.Graph.Applications",
+        "Microsoft.Graph.Users",
+        "Microsoft.Graph.Identity.DirectoryManagement",
+        "Microsoft.Graph.Identity.SignIns"
+    )
+
+    # Check and install each module
+    foreach ($moduleName in $RequiredModules) {
+        try {
+            if (Get-Module -ListAvailable -Name $moduleName) {
+                Write-Message "$moduleName module available" -Type Info
+                Import-Module -Name $moduleName -ErrorAction SilentlyContinue
+            }
+            else {
+                Write-Message "Installing $moduleName module..." -Type Progress
+                Install-Module -Name $moduleName -Force -ErrorAction Stop
+                Import-Module -Name $moduleName -ErrorAction SilentlyContinue
+                Write-Message "$moduleName module installed and imported successfully" -Type Success
+            }
+        }
+        catch {
+            Write-Message "Failed to install or import $moduleName : $_" -Type Error
+        }
+    }
+}
+
 function Connect-MgGraphEndpoint {
 
     # Parameter help description
@@ -131,6 +166,7 @@ function Connect-MgGraphEndpoint {
 
     
 }
+
 
 
 ################################################################################################
@@ -385,6 +421,30 @@ Function Check_Nps_Server_Module {
             }
         }
 
+
+        # This function handles the connection invoke-request host names like https://adnotifications.windowsazure.com gives 403 error "You do not have permission to view this directory or page."
+        # but the statuscode does not report 403 but shows Forbidden. to avoide internal networkk forbidden message, we catch the Message instead.
+        # credentials.azure.com gives API Method Not Found. Statuscode NotFound which is expected
+        function Get-WebRequestStatusCode {
+            param (
+                [string]$Url
+            )
+
+            try {
+                # Send GET request
+                Invoke-WebRequest -Uri $Url -Method Get -UseBasicParsing
+                return $true
+            }
+            catch {
+                # Check for specific error message
+                if ($_.ErrorDetails.Message -in "You do not have permission to view this directory or page.", "API Method Not Found.") {
+                    return $true
+                }
+                return $false
+            }
+        }
+
+
         ####
 
         $TestStepNumber = $TestStepNumber + 1
@@ -484,8 +544,11 @@ Function Check_Nps_Server_Module {
         }
 
         # IWR Test
-        $DNSADNotificationPage = Invoke-WebRequest -Uri $AzureEndpointADNotificationURI
-        $IWRADNotification = if ($DNSADNotificationPage.StatusCode -eq 200) { $true } else { $False }
+        # $DNSADNotificationPage = Invoke-WebRequest -Uri $AzureEndpointADNotificationURI
+        # $IWRADNotification = if ($DNSADNotificationPage.StatusCode -eq "200") { $true } else { $False }
+        $DNSADNotificationPage = Get-WebRequestStatusCode -Uri $AzureEndpointADNotificationURI
+        $IWRADNotification = if ($DNSADNotificationPage) { $true } else { $False }
+        
 
         #$IWRADNotification = (RunPSScript -PSScript $IWRADNotificationScriptBlock)
         ########################################################################
@@ -548,8 +611,10 @@ Function Check_Nps_Server_Module {
         }
 
         # IWR Test
-        $IWRStrongAuthServicePage = Invoke-WebRequest -Uri $AzureEndpointStrongAuthServiceURI -UseBasicParsing
-        $IWRStrongAuthService = if ($IWRStrongAuthServicePage.StatusCode -eq 200) { $true } else { $False }
+        # $IWRStrongAuthServicePage = Invoke-WebRequest -Uri $AzureEndpointStrongAuthServiceURI -UseBasicParsing
+        # $IWRStrongAuthService = if ($IWRStrongAuthServicePage.StatusCode -eq 200) { $true } else { $False }
+        $IWRStrongAuthServicePage = Get-WebRequestStatusCode -Uri $AzureEndpointStrongAuthServiceURI
+        $IWRStrongAuthService = if ($IWRStrongAuthServicePage) { $true } else { $False }
 
         #$IWRStrongAuthService = (RunPSScript -PSScript $IWRStrongAuthServiceScriptBlock)
         ########################################################################
@@ -613,8 +678,10 @@ Function Check_Nps_Server_Module {
         }
 
         # IWR Test
-        $IWRCredentialsPage = Invoke-WebRequest -Uri $AzureEndpointCredentialsURI -UseBasicParsing
-        $IWRCredentials = if ($IWRCredentialsPage.StatusCode -eq 200) { $true } else { $False }
+        # $IWRCredentialsPage = Invoke-WebRequest -Uri $AzureEndpointCredentialsURI -UseBasicParsing
+        # $IWRCredentials = if ($IWRCredentialsPage.StatusCode -eq 200) { $true } else { $False }
+        $IWRCredentialsPage = Get-WebRequestStatusCode -Uri $AzureEndpointCredentialsURI
+        $IWRCredentials = if ($IWRCredentialsPage) { $true } else { $False }
 
         #$IWRCredentials = (RunPSScript -PSScript $IWRCredentialsScriptBlock)
         ########################################################################
@@ -1557,79 +1624,6 @@ Function MFAorNPS {
 #     }
 
 # }
-
-# Optimize Library script and additing import to the else if installation successful
-Function Manage_Script_Libraries {
-
-    Write-Message "Ensuring required Microsoft Graph modules are installed..." -Type Progress
-
-    # List of required Graph modules
-    $RequiredModules = @(
-        "Microsoft.Graph.Authentication",
-        "Microsoft.Graph.Applications",
-        "Microsoft.Graph.Users",
-        "Microsoft.Graph.Identity.DirectoryManagement",
-        "Microsoft.Graph.Identity.SignIns"
-    )
-
-    # Check and install each module
-    foreach ($moduleName in $RequiredModules) {
-        try {
-            if (Get-Module -ListAvailable -Name $moduleName) {
-                Write-Message "$moduleName module available" -Type Info
-                Import-Module -Name $moduleName -ErrorAction SilentlyContinue
-            }
-            else {
-                Write-Message "Installing $moduleName module..." -Type Progress
-                Install-Module -Name $moduleName -Force -ErrorAction Stop
-                Import-Module -Name $moduleName -ErrorAction SilentlyContinue
-                Write-Message "$moduleName module installed and imported successfully" -Type Success
-            }
-        }
-        catch {
-            Write-Message "Failed to install or import $moduleName : $_" -Type Error
-        }
-    }
-}
-
-
-# Unfied logging and message functions
-
-
-# Unified connections fucntion
-function Connect-MgGraphEndpoint {
-
-    # Parameter help description
-    param(
-        [string]$CloudEnvironment
-    )
-    
-    # Validate libraries for ms graph
-    Manage_Script_Libraries
-    
-    # Select cloud environment where GA admin account will sign-in
-    Write-Message "Start Entra connection to be established with Global Admin role ..."  -Type Success
-        
-    if ($CloudEnvironment -eq 'C') { 
-        
-        Connect-MgGraph -Scopes Domain.Read.All, Application.Read.All -NoWelcome -Environment Global
-
-    }
-
-    if ($CloudEnvironment -eq 'G') { 
-
-        Connect-MgGraph -Scopes Domain.Read.All, Application.Read.All -NoWelcome -Environment USGov
-
-    }
-
-    if ($CloudEnvironment -eq 'V') { 
-
-        Connect-MgGraph -Scopes Domain.Read.All, Application.Read.All -NoWelcome -Environment China
-
-    }
-
-    
-}
 
 
 function Uninstall_Script_Libraries {
