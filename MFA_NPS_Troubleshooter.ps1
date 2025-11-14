@@ -60,7 +60,7 @@ function Write-Message {
         [Parameter(Mandatory)]
         [string]$Message,
 
-        [ValidateSet('Info','Success','Progress','Error','Menu','Default')]
+        [ValidateSet('Info', 'Success', 'Progress', 'Error', 'Menu', 'Default')]
         [string]$Type = 'Default',
 
         [string]$BackgroundColor,
@@ -70,19 +70,19 @@ function Write-Message {
 
     # Define color based on message type
     $fg = switch ($Type.ToLower()) {
-        'info'     { 'Yellow' }
-        'success'  { 'Green' }
+        'info' { 'Yellow' }
+        'success' { 'Green' }
         'progress' { 'Cyan' }
-        'error'    { 'Red' }
-        'Menu'     { 'Green' }
-        default    { 'White' }
+        'error' { 'Red' }
+        'Menu' { 'Green' }
+        default { 'White' }
     }
 
     # Add optional prefix based on type
     switch ($Type.ToLower()) {
-        'info'     { $Message = "[INFO] $Message" }
-        'success'  { $Message = "[OK] $Message" }
-        'error'    { $Message = "[ERROR] $Message" }
+        'info' { $Message = "[INFO] $Message" }
+        'success' { $Message = "[OK] $Message" }
+        'error' { $Message = "[ERROR] $Message" }
         'progress' { $Message = "`n[*] $Message" }
     }
 
@@ -91,8 +91,8 @@ function Write-Message {
 
     # Prepare parameters
     $params = @{
-        Object           = "$prefix$Message"
-        ForegroundColor  = $fg
+        Object          = "$prefix$Message"
+        ForegroundColor = $fg
     }
     if ($BackgroundColor) { $params.BackgroundColor = $BackgroundColor }
     if ($NoNewLine) { $params.NoNewline = $true }
@@ -207,13 +207,11 @@ If ( $Choice_Number.Trim() -in @('2', '3')) {
     while ( !($Cloud_Choice_Number.Trim() -in @('C', 'G', 'V', 'E'))) {
 
         $Cloud_Choice_Number = Read-Host -Prompt "`nInvalid Option, Based on which cloud environment you need to evaluate endpoint connectivity and sign-in as GA,  please type C, G, V or E to exit the test. Then press Enter " 
-
     }
 
 
     # Exit of the cloup Environment is E Eld proceed to check Mg libraries and connect
-    if ($Cloud_Choice_Number -eq 'E') 
-    {
+    if ($Cloud_Choice_Number -eq 'E') {
         Break
     }
     else {
@@ -224,9 +222,7 @@ If ( $Choice_Number.Trim() -in @('2', '3')) {
             Write-Message "Entra connection could not be established. Please verify the connectivity and try again." -Type Error
             Break
         }
-
     }
-
 }
 
 
@@ -427,24 +423,55 @@ Function Check_Nps_Server_Module {
         }
 
 
-        # This function handles the connection invoke-request host names like https://adnotifications.windowsazure.com gives 403 error "You do not have permission to view this directory or page."
-        # but the statuscode does not report 403 but shows Forbidden. to avoide internal networkk forbidden message, we catch the Message instead.
-        # credentials.azure.com gives API Method Not Found. Statuscode NotFound which is expected
+        # This function handles the connection invoke-request host names like https://adnotifications.windowsazure.com graciously
         function Get-WebRequestStatusCode {
+            <#
+            
+            Performs a lightweight GET request and reports success even when the endpoint
+            intentionally returns Forbidden or "Method Not Found" responses. By design, it does not return 403/404 as failure when checking StatusCode.
+
+            Azure/MFA endpoints such as:
+                - https://adnotifications.windowsazure.com
+                - https://strongauthenticationservice.auth.microsoft.com
+                - https://credentials.azure.com
+            return security-by-design responses:
+                * 403 Forbidden ("You do not have permission…")
+                * 404 Not Found ("API Method Not Found.")
+                StatusCode              : Forbidden
+                StatusDescription       : Forbidden
+                ProtocolVersion         : 1.1
+                ResponseUri             : https://adnotifications.windowsazure.com/
+                
+                These responses indicate the endpoint **is reachable**, not broken.
+
+            #>
+
             param (
+                [Parameter(Mandatory)]
                 [string]$Url
             )
 
             try {
-                # Send GET request
-                Invoke-WebRequest -Uri $Url -Method Get -UseBasicParsing
+                # If the GET succeeds unexpectedly, treat as reachable
+                Invoke-WebRequest -Uri $Url -Method Get -UseBasicParsing -TimeoutSec 10 | Out-Null
                 return $true
             }
             catch {
-                # Check for specific error message
-                if ($_.ErrorDetails.Message -in "You do not have permission to view this directory or page.", "API Method Not Found.") {
+                $errorMessage = $_.ErrorDetails.Message
+                $statusCode = $_.Exception.Response.StatusCode
+
+                # Expected Azure-secured responses indicating reachable endpoint
+                $expectedMessages = @(
+                    "You do not have permission to view this directory or page.",
+                    "API method not found.",
+                    "API Method Not Found."
+                )
+
+                if ( $errorMessage -in $expectedMessages) {
                     return $true
                 }
+
+                # Any other error = unreachable or network path broken
                 return $false
             }
         }
@@ -1180,16 +1207,16 @@ Function User_Test_Module {
             $Global:EntraUserInfo = Get-MgUser -Filter "UserPrincipalName eq '$($Global:UPN)'" -Property UserPrincipalName, OnPremisesImmutableId, AccountEnabled, OnPremisesProvisioningErrors, OnPremisesLastSyncDateTime
 
             # Assign key attributes from Entra ID object
-            $Global:Result              = $Global:EntraUserInfo.UserPrincipalName                   # Will check if the user exists in Entra ID based on the Provided UPN
-            $Global:IsSynced            = $Global:EntraUserInfo.OnPremisesImmutableId               # WIll check if the user is synced to Entra ID
-            $Global:UserSignInStatus    = $Global:EntraUserInfo.AccountEnabled                      # Check if the user is blocked to sign-in in Entra ID
-            $Global:UserSyncErrorCount  = $Global:EntraUserInfo.OnPremisesProvisioningErrors.Count  # Check if the user has any sync errors in Entra ID  
-            $Global:UserLastSync        = $Global:EntraUserInfo.OnPremisesLastSyncDateTime          # Check the last sync time for the user in Entra ID
+            $Global:Result = $Global:EntraUserInfo.UserPrincipalName                   # Will check if the user exists in Entra ID based on the Provided UPN
+            $Global:IsSynced = $Global:EntraUserInfo.OnPremisesImmutableId               # WIll check if the user is synced to Entra ID
+            $Global:UserSignInStatus = $Global:EntraUserInfo.AccountEnabled                      # Check if the user is blocked to sign-in in Entra ID
+            $Global:UserSyncErrorCount = $Global:EntraUserInfo.OnPremisesProvisioningErrors.Count  # Check if the user has any sync errors in Entra ID  
+            $Global:UserLastSync = $Global:EntraUserInfo.OnPremisesLastSyncDateTime          # Check the last sync time for the user in Entra ID
 
             # Fetch on-prem AD attributes
-            $Global:ADUserInfo   = Get-ADUser -Filter "UserPrincipalName -eq '$($Global:UPN)'" -Properties SamAccountName, msNPAllowDialin
+            $Global:ADUserInfo = Get-ADUser -Filter "UserPrincipalName -eq '$($Global:UPN)'" -Properties SamAccountName, msNPAllowDialin
             $Global:SAMAccountName = $Global:ADUserInfo.SamAccountName      # Check user logon name
-            $Global:DialInStatus   = $Global:ADUserInfo.msNPAllowDialin     # check user NPS configuration 
+            $Global:DialInStatus = $Global:ADUserInfo.msNPAllowDialin     # check user NPS configuration 
 
 
             # If user doesn't exist on Entra ID, it's not able to get its MFA methods neither its license, returning error. If it does, let's return its MFA and licenses assigned
@@ -1424,6 +1451,8 @@ Function Collect_logs {
 
     #start collecting logs
 
+    Write-Message "Starting the log collection process ..." -Type Progress
+
     Set-Itemproperty -path 'HKLM:\SOFTWARE\Microsoft\AzureMfa' -Name 'VERBOSE_LOG' -value 'True'
 
     # Check if output directory C:\NPS is created. If not, create a new C:\NPS folder
@@ -1440,7 +1469,7 @@ Function Collect_logs {
 
     }
     else {
-        Write-Message "Directory '$DirectoryToCreate' already existed" -Type Info
+        Write-Message "Directory '$DirectoryToCreate' already existed. Removing existing files." -Type Info
     }
     Remove-Item "c:\nps\*.txt", "c:\nps\*.evtx", "c:\nps\*.etl", "c:\nps\*.log", "c:\nps\*.cab", "c:\nps\*.zip", "c:\nps\*.reg"
 
@@ -1462,7 +1491,7 @@ Function Collect_logs {
 
     cmd /c $logmancmdupdate
 
-    Write-Message "Please Reproduce the issue quickly, once you finish please Press the Enter key to finish and gather logs." -BackgroundColor Red -Type Progress
+    Write-Message "Please Reproduce the issue quickly, once you finish please Press the Enter key to finish and gather logs." -BackgroundColor 
     Read-Host
 
     # Stop and Collect the logs
@@ -1503,7 +1532,7 @@ Function MFAorNPS {
     $AuthorizationDLLs_Backup = (Get-ItemProperty -Path Registry::HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\AuthSrv\Parameters -Name AuthorizationDLLs).AuthorizationDLLs
     $ExtensionDLLs_Backup = (Get-ItemProperty -Path Registry::HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\AuthSrv\Parameters -Name ExtensionDLLs).ExtensionDLLs
 
-    Write-Message  "In this test we will remove some registry keys that will bypass the MFA module to determine if the issue is related to the MFA extension or the NPS role.  After the test finishes the regkeys will be restored." -Type info
+    Write-Message  "In this test we will remove some registry keys that will bypass the MFA module to determine if the issue is related to the MFA extension or the NPS role.  `nAfter the test finishes the regkeys will be restored." -Type info
     Write-Message   "Press ENTER to continue, otherwise please close the PowerShell window or hit CTRL+C to exit script." -BackgroundColor Red
     Read-Host
 
@@ -1533,12 +1562,12 @@ Function MFAorNPS {
     Set-ItemProperty -Path Registry::HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\AuthSrv\Parameters -Name AuthorizationDLLs -Value ''
     Set-ItemProperty -Path Registry::HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\AuthSrv\Parameters -Name ExtensionDLLs -Value ''
 
-    Write-Message   "Restarting NPS" -Type Success
+    Write-Message   "Restarting NPS" -Type Progress
     Stop-Service -Name "IAS" -Force
     Start-Service -Name "IAS"
     Write-Message  "NPS has been restarted.  MFA is not being used at this time." -Type Success 
     
-    Write-Message  "Try to repro the issue now.  If the user is now able to connect successfully without MFA then the issue is related more to the MFA module.  After you finish this test press Enter to restore the MFA functionality." -Type info -BackgroundColor Red
+    Write-Message  "Try to repro the issue now.  If the user is now able to connect successfully without MFA then the issue is related more to the MFA module.  `nAfter you finish this test press Enter to restore the MFA functionality."  -BackgroundColor Red
     Read-Host
 
     Set-ItemProperty -Path Registry::HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\AuthSrv\Parameters -Name AuthorizationDLLs -Value $AuthorizationDLLs_Backup
@@ -1685,6 +1714,6 @@ function Uninstall_Script_Libraries {
 
 if ($Choice_Number -eq 'E') { Break }
 if ($Choice_Number -eq '1') { MFAorNPS }
-if ($Choice_Number -eq '2') { Check_Nps_Server_Module -Cloud_Choice_Number $Cloud_Choice_Number}
-if ($Choice_Number -eq '3') { User_Test_Module -Cloud_Choice_Number $Cloud_Choice_Number}
+if ($Choice_Number -eq '2') { Check_Nps_Server_Module -Cloud_Choice_Number $Cloud_Choice_Number }
+if ($Choice_Number -eq '3') { User_Test_Module -Cloud_Choice_Number $Cloud_Choice_Number }
 if ($Choice_Number -eq '4') { collect_logs }
